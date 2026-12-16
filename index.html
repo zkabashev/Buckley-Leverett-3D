@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buckley–Leverett beside the heat equation</title>
+<meta name="claude:search" content="An interactive comparison of heat conduction in a rod with the Buckley–Leverett waterflood equation. Two lit 3D surfaces over position and time are drawn as time plays, with a hot rod and a flooded core underneath, sliders for diffusivity, water viscosity and capillary diffusion, and four live charts: profiles, probe history, fractional-flow curve with Welge tangent, and similarity collapse. Dark lecture-plate look, in the spirit of a maths animation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: a lecture plate. Thesis top-left, two live figures side by side sharing one time rail, four small plates below, notes last. */
+  color-scheme: dark;
+  --ink: #0b0e13;        /* the stage */
+  --ink-2: #11161d;      /* plates */
+  --rule: #232b36;       /* hairlines */
+  --chalk: #ece7dc;      /* text */
+  --chalk-2: #98a2ad;    /* secondary text */
+  --heat: #ff7d33;       /* incandescent orange */
+  --water: #3fa2ff;      /* injected water */
+  --font-display: "Bodoni Moda", "Bodoni 72", Didot, "Times New Roman", serif;
+  --font-body: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--ink); }
+body {
+  margin: 0; background: var(--ink); color: var(--chalk);
+  font: 400 1rem/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1280px; margin: 0 auto; padding: clamp(20px, 4vw, 56px) clamp(16px, 4vw, 48px) 72px;
+  display: flex; flex-direction: column; gap: clamp(28px, 4vw, 52px); }
+
+/* ---- thesis ---- */
+.thesis { display: grid; gap: clamp(16px, 2.2vw, 28px); }
+.eyebrow { font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--chalk-2); margin: 0 0 18px; }
+h1 { font: 500 clamp(1.9rem, 5.2vw, 4.4rem)/1.04 var(--font-display); letter-spacing: -0.014em; margin: 0; text-wrap: balance; }
+h1 .h { color: var(--heat); } h1 .w { color: var(--water); }
+h1 i, .eq i, .var { font-family: var(--font-display); font-style: italic; }
+.eq, .lede i, .var, .plate h2, .fig-title { font-variation-settings: "opsz" 9; }
+h1 .tk { letter-spacing: -0.075em; }
+.rad { white-space: nowrap; }
+.lede { margin: 0; color: var(--chalk-2); font-size: 1.04rem; max-width: 68ch; }
+.lede b { color: var(--chalk); font-weight: 500; }
+.modes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.modes button { font: 500 0.74rem/1 var(--font-mono); letter-spacing: 0.06em; color: var(--chalk-2); background: none; border: 1px solid var(--rule);
+  border-radius: 999px; padding: 10px 16px; cursor: pointer; transition: color .2s, border-color .2s, background-color .2s; }
+.modes button:hover { color: var(--chalk); border-color: var(--chalk-2); }
+.modes button.on { color: var(--ink); background: var(--chalk); border-color: var(--chalk); }
+.modes span { font: 400 0.72rem/1.3 var(--font-mono); color: var(--chalk-2); }
+
+/* ---- the two figures ---- */
+.figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2.5vw, 36px); }
+.fig { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fig-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px;
+  border-top: 1px solid var(--rule); padding-top: 12px; }
+.fig-no { font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--chalk-2); }
+.fig-title { font: 500 1.28rem/1.15 var(--font-display); margin: 4px 0 0; }
+.fig-title::before { content: ""; display: inline-block; width: 0.62em; height: 0.62em; border-radius: 50%; margin-right: 0.5em; background: var(--tone); box-shadow: 0 0 14px var(--tone); }
+.eq { font: 500 1.26rem/1.2 var(--font-display); white-space: nowrap; }
+.eq sub { font-size: 0.62em; font-style: italic; }
+.stage { position: relative; aspect-ratio: 5 / 4; width: 100%; cursor: grab; touch-action: pan-y; }
+.stage:active { cursor: grabbing; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage .lab { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  font: 400 0.7rem/1 var(--font-mono); color: var(--chalk-2); }
+.stage .lab.ax { font: italic 400 1.05rem/1 var(--font-display); color: var(--chalk); }
+.stage .nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--chalk-2); font-size: 0.9rem; text-align: center; padding: 24px; }
+.rodwrap { display: flex; flex-direction: column; gap: 6px; }
+.rod { position: relative; height: 30px; }
+.rod canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; display: block; }
+.rod input { position: absolute; inset: -6px 0; width: 100%; height: calc(100% + 12px); margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+.rod input::-webkit-slider-runnable-track { background: none; height: 100%; }
+.rod input::-moz-range-track { background: none; height: 100%; }
+.rod input::-webkit-slider-thumb { -webkit-appearance: none; width: 3px; height: 42px; border-radius: 2px; background: var(--chalk); box-shadow: 0 0 0 2px var(--ink); }
+.rod input::-moz-range-thumb { width: 3px; height: 42px; border: 0; border-radius: 2px; background: var(--chalk); box-shadow: 0 0 0 2px var(--ink); }
+.rodcap { display: flex; justify-content: space-between; gap: 12px; font: 400 0.72rem/1.3 var(--font-mono); color: var(--chalk-2); }
+.rodcap b { color: var(--chalk); font-weight: 500; }
+.knobs { display: grid; gap: 10px; margin-top: 4px; }
+.knob { display: grid; grid-template-columns: minmax(9.5rem, auto) minmax(0, 1fr) 3.4rem; align-items: center; gap: 12px; font-size: 0.86rem; color: var(--chalk-2); }
+.knob output { font: 500 0.82rem/1 var(--font-mono); color: var(--chalk); text-align: right; font-variant-numeric: tabular-nums; }
+.knob .var { color: var(--chalk); font-size: 1.08em; }
+
+/* ---- sliders ---- */
+input[type=range].line { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: none; cursor: pointer; --p: 0%; }
+input[type=range].line::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--tone, var(--chalk)) var(--p), var(--rule) var(--p)); }
+input[type=range].line::-moz-range-track { height: 2px; background: linear-gradient(to right, var(--tone, var(--chalk)) var(--p), var(--rule) var(--p)); }
+input[type=range].line::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: var(--chalk); border: 3px solid var(--ink); box-shadow: 0 0 0 1px var(--tone, var(--chalk)); }
+input[type=range].line::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--chalk); border: 3px solid var(--ink); box-shadow: 0 0 0 1px var(--tone, var(--chalk)); }
+input[type=range]:focus-visible, button:focus-visible { outline: 2px solid var(--chalk); outline-offset: 3px; }
+
+/* ---- time rail ---- */
+.rail { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px;
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 14px 0; }
+.rail button { font: 500 0.78rem/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); background: var(--chalk);
+  border: 0; border-radius: 999px; padding: 11px 18px; min-width: 5.6rem; cursor: pointer; }
+.rail button:hover { background: #fff; }
+.rail .now { font: 500 1.5rem/1 var(--font-display); font-variant-numeric: tabular-nums; min-width: 5.2rem; text-align: right; }
+.rail .now i { font-style: italic; }
+.railnote { grid-column: 2; font: 400 0.72rem/1.3 var(--font-mono); color: var(--chalk-2); margin-top: -8px; }
+
+/* ---- plates ---- */
+.plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2.5vw, 36px); }
+.plate { background: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.plate h2 { font: 500 1.22rem/1.2 var(--font-display); margin: 4px 0 0; text-wrap: balance; }
+.plate p { margin: 0; font-size: 0.88rem; color: var(--chalk-2); max-width: 62ch; }
+.plate canvas { width: 100%; height: 230px; display: block; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 400 0.72rem/1.2 var(--font-mono); color: var(--chalk-2); }
+.key span::before { content: ""; display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; background: var(--c, var(--chalk-2)); }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 22px; font: 400 0.76rem/1.3 var(--font-mono); color: var(--chalk-2); }
+.facts b { color: var(--chalk); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pair canvas { height: 190px; }
+.chip { display: inline-block; font: 500 0.7rem/1 var(--font-mono); letter-spacing: 0.06em; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--rule); color: var(--chalk-2); transition: color .2s, border-color .2s, background-color .2s; }
+.chip.on { color: var(--ink); background: var(--tone); border-color: var(--tone); }
+
+/* ---- notes ---- */
+.notes { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(20px, 4vw, 64px); border-top: 1px solid var(--rule); padding-top: 28px; }
+.notes h2 { font: 500 clamp(1.5rem, 2.6vw, 2.1rem)/1.1 var(--font-display); margin: 0; text-wrap: balance; }
+.notes .body { display: grid; gap: 14px; max-width: 65ch; color: var(--chalk-2); font-size: 0.96rem; }
+.notes .body b { color: var(--chalk); font-weight: 500; }
+.notes .body p { margin: 0; }
+.small { font: 400 0.74rem/1.5 var(--font-mono); color: var(--chalk-2); }
+
+@media (max-width: 860px) {
+  .thesis, .figures, .plates, .notes { grid-template-columns: minmax(0, 1fr); }
+  .knob { grid-template-columns: minmax(0, 1fr) 3.4rem; }
+  .knob input { grid-column: 1 / -1; grid-row: 2; }
+  .rail { grid-template-columns: auto minmax(0, 1fr); }
+  .rail .now { grid-column: 1 / -1; grid-row: 1; text-align: left; }
+  .railnote { grid-column: 1 / -1; margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .chip, .modes button { transition: none; } }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="thesis">
+    <div>
+      <p class="eyebrow">One equation, two limits</p>
+      <h1><span class="h">Heat</span> is carried and spreads.<br><span class="w"><span class="tk">W</span>ater</span> is carried and spreads.</h1>
+    </div>
+    <p class="lede">Both obey <span class="var">&part;<sub>t</sub>u + &part;<sub>x</sub>F(u) = D &part;<sub>xx</sub>u</span>: a flow carries the quantity along, and diffusion spreads it out. <b>Stop the flow</b> and heat is the classic rod that warms like &radic;t. <b>Remove capillarity</b> and water is the Buckley–Leverett shock that arrives like t. Give each a little of the other and the two fronts travel side by side. Press play to watch them being drawn through time. Drag a figure to turn it.</p>
+    <div class="modes" role="group" aria-label="Presets">
+      <button type="button" id="m-alike">Alike</button>
+      <button type="button" id="m-apart">Pure limits</button>
+      <span id="mode-note"></span>
+    </div>
+  </header>
+
+  <section class="figures" aria-label="The two solutions">
+    <article class="fig" style="--tone: var(--heat)">
+      <div class="fig-head">
+        <div><span class="fig-no">Fig. 1</span><h2 class="fig-title">Heat in a flowing fluid</h2></div>
+        <div class="eq"><i>&part;<sub>t</sub>&theta; + v &part;<sub>x</sub>&theta; = &alpha; &part;<sub>xx</sub>&theta;</i></div>
+      </div>
+      <div class="stage" id="stage-heat"><canvas aria-label="Surface of temperature over position and time"></canvas></div>
+      <div class="rodwrap">
+        <div class="rod"><canvas id="rod-heat" aria-hidden="true"></canvas>
+          <input type="range" id="probe-heat" min="0" max="1" step="0.005" value="0.5" aria-label="Probe position along the rod"></div>
+        <div class="rodcap"><span>end held at &theta; = 1</span><span>reach vt + 2&radic;(&alpha;t) = <b id="front-heat">0.00</b></span></div>
+      </div>
+      <div class="knobs">
+        <label class="knob" for="vel"><span>Flow speed <span class="var">v</span></span>
+          <input class="line" type="range" id="vel" min="0" max="4" step="0.01" value="2.28"><output id="vel-out" for="vel">2.28</output></label>
+        <label class="knob" for="alpha"><span>Diffusivity <span class="var">&alpha;</span></span>
+          <input class="line" type="range" id="alpha" min="0.005" max="0.3" step="0.005" value="0.02"><output id="alpha-out" for="alpha">0.020</output></label>
+      </div>
+    </article>
+
+    <article class="fig" style="--tone: var(--water)">
+      <div class="fig-head">
+        <div><span class="fig-no">Fig. 2</span><h2 class="fig-title">Water in an oil-filled core</h2></div>
+        <div class="eq"><i>&part;<sub>t</sub>S + &part;<sub>x</sub> f<sub>w</sub>(S) = &epsilon; &part;<sub>xx</sub>S</i></div>
+      </div>
+      <div class="stage" id="stage-water"><canvas aria-label="Surface of water saturation over position and time"></canvas></div>
+      <div class="rodwrap">
+        <div class="rod"><canvas id="rod-water" aria-hidden="true"></canvas>
+          <input type="range" id="probe-water" min="0" max="1" step="0.005" value="0.5" aria-label="Probe position along the core"></div>
+        <div class="rodcap"><span>water injected at a fixed rate</span><span>front at x = <b id="front-water">0.00</b></span></div>
+      </div>
+      <div class="knobs">
+        <label class="knob" for="mu"><span>Water viscosity <span class="var">&mu;<sub>w</sub></span> (cP)</span>
+          <input class="line" type="range" id="mu" min="0.2" max="10" step="0.05" value="1"><output id="mu-out" for="mu">1.00</output></label>
+        <label class="knob" for="eps"><span>Capillary diffusion <span class="var">&epsilon;</span></span>
+          <input class="line" type="range" id="eps" min="0" max="0.1" step="0.001" value="0.02"><output id="eps-out" for="eps">0.020</output></label>
+      </div>
+    </article>
+  </section>
+
+  <section class="rail" aria-label="Time" style="--tone: var(--chalk)">
+    <button type="button" id="play">Pause</button>
+    <input class="line" type="range" id="time" min="0" max="1" step="0.001" value="0.42" aria-label="Time">
+    <div class="now"><i>t</i> = <span id="time-out">0.420</span></div>
+    <div class="railnote">One clock for both. For the core it counts pore volumes of water injected. The white bar on each rod is a probe: drag it.</div>
+  </section>
+
+  <section class="plates" aria-label="Analysis">
+    <article class="plate">
+      <span class="fig-no">Fig. 3</span>
+      <h2>Both profiles at this instant</h2>
+      <canvas id="c-profile" aria-label="Temperature and saturation against position at the current time"></canvas>
+      <div class="key"><span style="--c: var(--heat)">heat &theta;</span><span style="--c: var(--water)">water S</span><span>dotted: heat&rsquo;s reach, water&rsquo;s front</span></div>
+    </article>
+    <article class="plate">
+      <span class="fig-no">Fig. 4</span>
+      <h2>What the probe records</h2>
+      <canvas id="c-history" aria-label="Temperature and saturation against time at the probe"></canvas>
+      <div class="key"><span style="--c: var(--heat)">heat &theta;</span><span style="--c: var(--water)">water S</span><span id="probe-note">probe at x = 0.50</span></div>
+    </article>
+    <article class="plate" style="--tone: var(--water)">
+      <span class="fig-no">Fig. 5</span>
+      <h2>What carries each one</h2>
+      <canvas id="c-flux" aria-label="Carrying flux against value: the fractional flow curve of water, its Welge tangent, and the straight line of heat"></canvas>
+      <div class="key"><span style="--c: var(--water)">water f<sub>w</sub>(S)</span><span style="--c: var(--heat)">heat v&theta;</span><span>dashed: Welge tangent</span></div>
+      <div class="facts"><span>front saturation <b id="f-s">0.546</b></span><span>front speed <b id="f-v">2.28</b></span><span>breakthrough at t = <b id="f-bt">0.439</b></span></div>
+      <p>The carrying flux depends on the value itself. For heat it is a straight line: every temperature rides at the same speed <span class="var">v</span>, so its front can only widen. For water it is a curve: each saturation rides at the local slope, the tangent from the initial state picks the one that outruns the rest, and everything slower piles up behind it. That keeps the water front sharp. When heat is carried at the water front&rsquo;s speed, its line lies on the tangent.</p>
+    </article>
+    <article class="plate">
+      <span class="fig-no">Fig. 6</span>
+      <h2>Rescale x by t<sup>p</sup>: do the profiles become one curve?</h2>
+      <div class="pair">
+        <canvas id="c-col-heat" aria-label="Heat profiles against rescaled position"></canvas>
+        <canvas id="c-col-water" aria-label="Water profiles against rescaled position"></canvas>
+      </div>
+      <label class="knob" for="pexp" style="--tone: var(--chalk)"><span>Exponent <span class="var">p</span></span>
+        <input class="line" type="range" id="pexp" min="0.3" max="1.2" step="0.01" value="1"><output id="pexp-out" for="pexp">1.00</output></label>
+      <p>Three profiles of each (t = 0.1, 0.2, 0.4). In the pure limits they merge exactly: heat with no flow at <span class="var">p</span> = &frac12;, water with no capillarity at <span class="var">p</span> = 1. With both terms on, the fronts line up at <span class="var">p</span> = 1 because both are carried, but the widths do not: heat keeps spreading, water does not.</p>
+      <div><span class="chip" id="chip-heat" style="--tone: var(--heat)">pure heat collapses at p = &frac12;</span> <span class="chip" id="chip-water" style="--tone: var(--water)">pure water collapses at p = 1</span></div>
+    </article>
+  </section>
+
+  <section class="notes">
+    <h2>How far the likeness goes</h2>
+    <div class="body">
+      <p><b>What they share.</b> Both are &part;<sub>t</sub>u + &part;<sub>x</sub>F(u) = D &part;<sub>xx</sub>u on the same half-line, started at zero and driven from the end x = 0. F carries and D spreads. For heat F = v&theta; and D = &alpha;. For water F = f<sub>w</sub>(S) and D = &epsilon;, the capillary term.</p>
+      <p><b>The two pure limits.</b> With v = 0 nothing carries the heat: the equation is parabolic, erases every edge, and its front advances like &radic;t. With &epsilon; = 0 nothing spreads the water: the equation is hyperbolic, steepens into a shock, and its front advances like t. Those are the two pictures usually set against each other.</p>
+      <p><b>What still differs when they are matched.</b> Heat is carried at one speed whatever its temperature, so its front keeps widening like &radic;(&alpha;t). Water is carried at a speed that depends on its saturation, which keeps squeezing the front against the spreading, so its width settles to a constant set by &epsilon;. Behind the front the water saturation is still rising slowly, while the heat is already at 1.</p>
+      <p class="small">Heat: &theta; = &frac12;[erfc((x &minus; vt) / 2&radic;(&alpha;t)) + e<sup>vx/&alpha;</sup> erfc((x + vt) / 2&radic;(&alpha;t))], which is erfc(x / 2&radic;(&alpha;t)) at v = 0. Water, &epsilon; = 0: exact Welge shock with the rarefaction f&prime;(S) = x/t behind it. Water, &epsilon; &gt; 0: finite volumes, MUSCL upwind with Heun steps, implicit diffusion, 200 cells. Corey exponents 2, S<sub>wc</sub> = S<sub>or</sub> = 0.2, &mu;<sub>o</sub> = 2 cP. Saturation is shown normalised to 0–1. &epsilon; is a constant, the standard model problem; real capillary diffusion varies with saturation.</p>
+      <p class="small">Fourier, Théorie analytique de la chaleur (1822). Buckley &amp; Leverett, Mechanism of fluid displacement in sands (1942). Welge (1952). Rapoport &amp; Leas (1953). Ogata &amp; Banks (1961).</p>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+//<physics>
+// Rock and fluid model. Saturation is normalised: s = (Sw - Swc) / (1 - Swc - Sor).
+const SWC = 0.2, SOR = 0.2, MU_O = 2.0, N_W = 2.0, N_O = 2.0, DS = 1 - SWC - SOR;
+
+function fw(s, mu) {
+  const a = Math.pow(s, N_W) / mu, b = Math.pow(1 - s, N_O) / MU_O;
+  return a / (a + b);
+}
+function dfw(s, mu) {                      // d fw / d s
+  const a = Math.pow(s, N_W) / mu, b = Math.pow(1 - s, N_O) / MU_O;
+  const da = N_W * Math.pow(s, N_W - 1) / mu, db = -N_O * Math.pow(1 - s, N_O - 1) / MU_O;
+  return (da * b - a * db) / ((a + b) * (a + b));
+}
+// Welge tangent from the initial state: front saturation s and front speed v (in x per unit t).
+function welge(mu) {
+  let best = 0, iBest = 1; const N = 4000;
+  for (let i = 1; i <= N; i++) { const s = i / N, c = fw(s, mu) / s; if (c > best) { best = c; iBest = i; } }
+  if (iBest === N) return { s: 1, v: best / DS };
+  let lo = (iBest - 1) / N, hi = (iBest + 1) / N;
+  for (let k = 0; k < 60; k++) { const m = 0.5 * (lo + hi); if (dfw(m, mu) * m - fw(m, mu) > 0) lo = m; else hi = m; }
+  const s = 0.5 * (lo + hi);
+  return { s, v: fw(s, mu) / s / DS };
+}
+// Exact Buckley-Leverett solution (no capillary term): returns a function of xi = x / t.
+function fanTable(mu) {
+  const W = welge(mu), N = 512, sv = new Float64Array(N + 1), vv = new Float64Array(N + 1);
+  let run = 0;
+  for (let i = 0; i <= N; i++) {            // from s = 1 (speed 0) to the front
+    const s = 1 - (1 - W.s) * i / N; run = Math.max(run, dfw(s, mu) / DS); sv[i] = s; vv[i] = run;
+  }
+  vv[N] = W.v;
+  const satAtXi = xi => {
+    if (xi <= 0) return 1; if (xi >= W.v) return 0;
+    let a = 0, b = N;
+    while (b - a > 1) { const m = (a + b) >> 1; if (vv[m] <= xi) a = m; else b = m; }
+    const d = vv[b] - vv[a]; return d > 0 ? sv[a] + (sv[b] - sv[a]) * (xi - vv[a]) / d : sv[a];
+  };
+  return { W, satAtXi, value: (x, t) => x <= 0 ? 1 : t <= 0 ? 0 : satAtXi(x / t) };
+}
+function erfcx(z) {                         // exp(z^2) erfc(z) for z >= 0, fractional error below 1.2e-7
+  const t = 1 / (1 + 0.5 * z);
+  return t * Math.exp(-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+    t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+}
+function erfc(x) { const z = Math.abs(x), r = erfcx(z) * Math.exp(-z * z); return x >= 0 ? r : 2 - r; }
+// Temperature in a half-space whose end is held at 1, carried at speed v and conducted (Ogata-Banks).
+// The second term, exp(v x / alpha) erfc(b), is written as exp(-a^2) erfcx(b) so it cannot overflow.
+function heatValue(x, t, alpha, v) {
+  if (x <= 0) return 1; if (t <= 0) return 0;
+  const s = 2 * Math.sqrt(alpha * t);
+  if (!v) return erfc(x / s);
+  const a = (x - v * t) / s, b = (x + v * t) / s;
+  return 0.5 * (erfc(a) + Math.exp(-a * a) * erfcx(b));
+}
+
+// dS/dt + d fw/dx = eps d2S/dx2, water injected at unit rate. MUSCL (minmod) + Heun for
+// convection, backward Euler (Thomas algorithm) for diffusion. Returns snapshots on 0 <= x <= 1.
+function solveWater(mu, eps) {
+  const nx = 200, dx = 1 / nx, n = Math.round(1.5 * nx), nOut = 201, NT = 1024;
+  const ftab = new Float64Array(NT + 1);
+  for (let i = 0; i <= NT; i++) ftab[i] = fw(i / NT, mu);
+  let vmax = 0; for (let i = 0; i < NT; i++) vmax = Math.max(vmax, (ftab[i + 1] - ftab[i]) * NT / DS);
+  const F = s => { s = s < 0 ? 0 : s > 1 ? 1 : s; const u = s * NT, i = Math.min(u | 0, NT - 1); return ftab[i] + (ftab[i + 1] - ftab[i]) * (u - i); };
+  const dtOut = 1 / (nOut - 1), nSub = Math.ceil(dtOut / (0.5 * dx / vmax)), dt = dtOut / nSub;
+  const scale = dt / (DS * dx), r = dt * eps / (dx * dx);
+  const cp = new Float64Array(n), den = new Float64Array(n);
+  den[0] = 1 + r; cp[0] = -r / den[0];
+  for (let i = 1; i < n; i++) { den[i] = (i === n - 1 ? 1 + r : 1 + 2 * r) + r * cp[i - 1]; cp[i] = -r / den[i]; }
+  let th = new Float64Array(n); const a1 = new Float64Array(n), a2 = new Float64Array(n), flux = new Float64Array(n);
+  const advance = (src, dst) => {
+    for (let i = 0; i < n; i++) {
+      const u = src[i], a = u - (i > 0 ? src[i - 1] : u), b = (i < n - 1 ? src[i + 1] : u) - u;
+      flux[i] = F(u + 0.5 * (a * b > 0 ? (Math.abs(a) < Math.abs(b) ? a : b) : 0));
+    }
+    dst[0] = src[0] - scale * (flux[0] - 1);
+    for (let i = 1; i < n; i++) dst[i] = src[i] - scale * (flux[i] - flux[i - 1]);
+  };
+  const m = nx + 2, xs = new Float64Array(m), out = new Float32Array(m * nOut);
+  xs[m - 1] = 1; for (let i = 0; i < nx; i++) xs[i + 1] = (i + 0.5) * dx;
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  for (let k = 1; k < nOut; k++) {
+    for (let q = 0; q < nSub; q++) {
+      advance(th, a1); advance(a1, a2);
+      for (let i = 0; i < n; i++) th[i] = 0.5 * (th[i] + a2[i]);
+      if (eps > 0) {
+        a1[0] = th[0] / den[0];
+        for (let i = 1; i < n; i++) a1[i] = (th[i] + r * a1[i - 1]) / den[i];
+        th[n - 1] = a1[n - 1];
+        for (let i = n - 2; i >= 0; i--) th[i] = a1[i] - cp[i] * th[i + 1];
+      }
+    }
+    const o = k * m;
+    for (let i = 0; i < nx; i++) out[o + i + 1] = th[i];
+    out[o] = eps > 0 ? clamp01(1.5 * th[0] - 0.5 * th[1]) : 1;
+    out[o + m - 1] = clamp01(1.5 * th[nx - 1] - 0.5 * th[nx - 2]);
+  }
+  out[0] = eps > 0 ? 0 : 1;
+  return { xs, m, nOut, out, dx };
+}
+//</physics>
+if (typeof module !== "undefined") module.exports = { fw, dfw, welge, fanTable, erfc, erfcx, heatValue, solveWater, DS };
+</script>
+
+<script>
+"use strict";
+(function () {
+if (typeof document === "undefined") return;
+
+// ---------------------------------------------------------------- models
+const SY = 0.55, SZ = 1.2, FLOOR = -0.035;              // world = (x, v * SY, -t * SZ)
+const RAMPS = {
+  heat:  [[0.085, 0.045, 0.035], [0.38, 0.10, 0.04], [0.78, 0.25, 0.06], [0.97, 0.47, 0.13], [1.0, 0.78, 0.42]],
+  water: [[0.03, 0.065, 0.12], [0.04, 0.17, 0.36], [0.06, 0.34, 0.70], [0.14, 0.54, 0.94], [0.52, 0.82, 1.0]],
+};
+function rampCss(ramp, v) {
+  v = Math.max(0, Math.min(1, v)) * 4; const i = Math.min(Math.floor(v), 3), f = v - i, a = ramp[i], b = ramp[i + 1];
+  return `rgb(${Math.round(255 * (a[0] + (b[0] - a[0]) * f))},${Math.round(255 * (a[1] + (b[1] - a[1]) * f))},${Math.round(255 * (a[2] + (b[2] - a[2]) * f))})`;
+}
+
+// A structured patch of the surface: fn(j, k) -> [x, v, t]. Normals by finite differences.
+function patch(nj, nk, fn) {
+  const pos = new Float32Array(nj * nk * 3), nor = new Float32Array(nj * nk * 3), idx = new Uint32Array((nj - 1) * (nk - 1) * 6);
+  for (let j = 0; j < nj; j++) for (let k = 0; k < nk; k++) { const p = fn(j, k), o = (j * nk + k) * 3; pos[o] = p[0]; pos[o + 1] = p[1]; pos[o + 2] = p[2]; }
+  const W = (j, k, c) => { const o = (j * nk + k) * 3; return c === 0 ? pos[o] : c === 1 ? pos[o + 1] * SY : -pos[o + 2] * SZ; };
+  for (let j = 0; j < nj; j++) for (let k = 0; k < nk; k++) {
+    const jm = Math.max(j - 1, 0), jp = Math.min(j + 1, nj - 1), km = Math.max(k - 1, 0), kp = Math.min(k + 1, nk - 1);
+    const ax = W(jp, k, 0) - W(jm, k, 0), ay = W(jp, k, 1) - W(jm, k, 1), az = W(jp, k, 2) - W(jm, k, 2);
+    const bx = W(j, kp, 0) - W(j, km, 0), by = W(j, kp, 1) - W(j, km, 1), bz = W(j, kp, 2) - W(j, km, 2);
+    let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z);
+    if (l < 1e-12) { x = 0; y = 1; z = 0; } else { x /= l; y /= l; z /= l; }
+    const o = (j * nk + k) * 3; nor[o] = x; nor[o + 1] = y; nor[o + 2] = z;
+  }
+  let q = 0;
+  for (let j = 0; j < nj - 1; j++) for (let k = 0; k < nk - 1; k++) { const a = j * nk + k, b = a + 1, c = a + nk, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
+  return { pos, nor, idx };
+}
+function merge(parts) {
+  let nv = 0, ni = 0; for (const p of parts) { nv += p.pos.length; ni += p.idx.length; }
+  const pos = new Float32Array(nv), nor = new Float32Array(nv), idx = new Uint32Array(ni); let ov = 0, oi = 0;
+  for (const p of parts) { pos.set(p.pos, ov); nor.set(p.nor, ov); for (let i = 0; i < p.idx.length; i++) idx[oi + i] = p.idx[i] + ov / 3; ov += p.pos.length; oi += p.idx.length; }
+  return { pos, nor, idx };
+}
+const lin = (n, a, b) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+
+// Nodes evenly spaced in arc length of a profile: they crowd into a front and travel with it.
+function arcNodes(xs, val, n) {
+  const m = xs.length, arc = new Float64Array(m);
+  for (let i = 1; i < m; i++) arc[i] = arc[i - 1] + Math.hypot(xs[i] - xs[i - 1], 3 * (val(i) - val(i - 1)));
+  const row = []; let i = 0;
+  for (let j = 0; j < n; j++) {
+    const s = arc[m - 1] * j / (n - 1); while (i < m - 2 && arc[i + 1] < s) i++;
+    const d = arc[i + 1] - arc[i], w = d > 0 ? (s - arc[i]) / d : 0;
+    row.push([xs[i] + w * (xs[i + 1] - xs[i]), val(i) + w * (val(i + 1) - val(i))]);
+  }
+  return row;
+}
+
+function makeHeat(alpha, v) {
+  const value = (x, t) => heatValue(x, t, alpha, v);
+  const base = { ramp: RAMPS.heat, value, front: t => v * t + 2 * Math.sqrt(alpha * t) };
+  if (v > 0) return Object.assign(base, {   // carried heat has a travelling front, like the waterflood
+    slice: t => lin(420, 0, 1).map(x => [x, value(x, t)]),
+    history: (x, tNow) => lin(320, 0, tNow).map(t => [t, value(x, t)]),
+    mesh() {
+      const NJ = 120, NK = 111, xs = Float64Array.from(lin(601, 0, 1)), prof = new Float64Array(xs.length);
+      const nodes = lin(NK, 0, 1).map(t => { for (let i = 0; i < xs.length; i++) prof[i] = value(xs[i], t); return arcNodes(xs, i => prof[i], NJ); });
+      return patch(NJ, NK, (j, k) => [nodes[k][j][0], nodes[k][j][1], k / (NK - 1)]);
+    },
+  });
+  return Object.assign(base, {
+    slice: t => lin(260, 0, 1).map(u => { const x = u * u * (3 - 2 * u) * 0.35 + u * 0.65; return [x, value(x, t)]; }),
+    history: (x, tNow) => lin(200, 0, 1).map(u => [u * u * tNow, value(x, u * u * tNow)]),
+    mesh() {                               // mesh lines follow x / sqrt(t) = const
+      const NF = 64, NA = 10, NK = 110, etaMax = 2.6;
+      return patch(NF + NA, NK, (j, k) => {
+        const t = Math.pow(k / (NK - 1), 2), edge = Math.min(2 * etaMax * Math.sqrt(alpha * t), 1);
+        const x = j < NF ? edge * j / (NF - 1) : edge + (1 - edge) * (j - NF + 1) / NA;
+        return [x, value(x, t), t];
+      });
+    },
+  });
+}
+
+function makeWater(mu, eps) {
+  const fan = fanTable(mu), W = fan.W;
+  if (eps <= 0) {
+    return {
+      ramp: RAMPS.water, W, value: fan.value, front: t => W.v * t,
+      slice(t) {
+        const xf = Math.min(W.v * t, 1), pts = lin(180, 0, 1).map(u => [u * xf, t > 0 ? fan.satAtXi(u * xf / t * (1 - 1e-12)) : 1]);
+        if (t <= 0) pts.length = 1;
+        if (xf < 1) { pts.push([xf, 0]); pts.push([1, 0]); }
+        return pts;
+      },
+      history(x, tNow) {
+        const ta = x / W.v;
+        if (tNow <= ta) return [[0, 0], [tNow, 0]];
+        return [[0, 0], [ta, 0]].concat(lin(160, 0, 1).map(u => { const t = ta + (tNow - ta) * u; return [t, x <= 0 ? 1 : fan.satAtXi(x / t * (1 - 1e-12))]; }));
+      },
+      mesh() {                             // mesh lines follow x / t = const; the shock is a wall
+        const NF = 56, NA = 6;
+        let ts = lin(101, 0, 1); const tbt = 1 / W.v;
+        if (tbt < 1) { ts.push(tbt); ts.sort((a, b) => a - b); }
+        const NK = ts.length, edge = ts.map(t => Math.min(W.v * t, 1));
+        const top = k => { const t = ts[k]; return t > 0 ? fan.satAtXi(Math.min(W.v, 1 / t) * (1 - 1e-9)) : 1; };
+        return merge([
+          patch(NF, NK, (j, k) => { const t = ts[k], xi = W.v * (1 - 1e-9) * j / (NF - 1); return [Math.min(xi * t, 1), t > 0 ? fan.satAtXi(Math.min(xi, 1 / t)) : fan.satAtXi(xi), t]; }),
+          patch(2, NK, (j, k) => [edge[k], edge[k] < 1 ? (j === 0 ? top(k) : 0) : top(k), ts[k]]),
+          patch(NA, NK, (j, k) => [edge[k] + (1 - edge[k]) * j / (NA - 1), edge[k] < 1 ? 0 : top(k), ts[k]]),
+        ]);
+      },
+    };
+  }
+  const sol = solveWater(mu, eps), { xs, m, nOut, out } = sol;
+  const value = (x, t) => {
+    const pt = Math.max(0, Math.min(1, t)) * (nOut - 1), k = Math.min(pt | 0, nOut - 2), wt = pt - k;
+    let i; if (x <= 0) i = 0; else if (x >= 1) i = m - 2; else i = Math.max(0, Math.min(m - 2, Math.floor(x / sol.dx + 0.5)));
+    const wx = Math.max(0, Math.min(1, (x - xs[i]) / (xs[i + 1] - xs[i])));
+    const a = out[k * m + i] * (1 - wx) + out[k * m + i + 1] * wx, b = out[(k + 1) * m + i] * (1 - wx) + out[(k + 1) * m + i + 1] * wx;
+    return a * (1 - wt) + b * wt;
+  };
+  const level = 0.5 * W.s, fr = new Float64Array(nOut);   // front: where S crosses half the shock height
+  for (let k = 0; k < nOut; k++) {
+    let i = m - 1; while (i > 0 && out[k * m + i] < level) i--;
+    if (i === m - 1) fr[k] = 1.01; else { const a = out[k * m + i], b = out[k * m + i + 1]; fr[k] = xs[i] + (a > b ? (a - level) / (a - b) : 0) * (xs[i + 1] - xs[i]); }
+  }
+  return {
+    ramp: RAMPS.water, W, value,
+    front: t => { const pt = Math.max(0, Math.min(1, t)) * (nOut - 1), k = Math.min(pt | 0, nOut - 2); return fr[k] + (fr[k + 1] - fr[k]) * (pt - k); },
+    slice: t => lin(320, 0, 1).map(x => [x, value(x, t)]),
+    history: (x, tNow) => lin(220, 0, tNow).map(t => [t, value(x, t)]),
+    mesh() {                               // nodes evenly spaced in arc length of each profile: they follow the front
+      const NJ = 120, cols = []; for (let k = 0; k < nOut; k += 2) cols.push(k);
+      const nodes = cols.map(k => arcNodes(xs, i => out[k * m + i], NJ));
+      return patch(NJ, cols.length, (j, c) => [nodes[c][j][0], nodes[c][j][1], cols[c] / (nOut - 1)]);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- WebGL stage
+const VS_SURF = `#version 300 es
+in vec3 aPos; in vec3 aNor; uniform mat4 uVP; uniform vec3 uScale; out vec3 vPos; out vec3 vNor; out vec3 vW;
+void main(){ vPos=aPos; vNor=aNor; vW=vec3(aPos.x*uScale.x,aPos.y*uScale.y,-aPos.z*uScale.z); gl_Position=uVP*vec4(vW,1.0); }`;
+const FS_SURF = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vNor; in vec3 vW; out vec4 o;
+uniform float uNow; uniform int uGhost; uniform vec3 uRamp[5]; uniform vec3 uEye;
+vec3 ramp(float v){ v=clamp(v,0.0,1.0)*4.0; int i=int(min(floor(v),3.0)); return mix(uRamp[i],uRamp[i+1],v-float(i)); }
+float gridLine(float c, float w){ float d=abs(fract(c)-0.5); float f=fwidth(c); return 1.0-smoothstep(f*w*0.5, f*(w*0.5+1.0), d); }
+void main(){
+  float v=vPos.y, t=vPos.z; bool future=t>uNow;
+  if(uGhost==0 && future) discard; if(uGhost==1 && !future) discard;
+  vec3 n=normalize(vNor); vec3 V=normalize(uEye-vW); if(dot(n,V)<0.0) n=-n;
+  vec3 L=normalize(vec3(0.30,0.85,0.55));
+  float diff=max(dot(n,L),0.0), spec=pow(max(dot(n,normalize(L+V)),0.0),40.0), rim=pow(1.0-max(dot(n,V),0.0),3.0);
+  float iso=gridLine(v*10.0, 1.3)*step(1e-5, fwidth(v));      // contours of the solution: the similarity curves
+  float tl=gridLine(t*10.0+0.5, 1.0);
+  vec3 base=ramp(v);
+  vec3 col=base*(0.46+0.50*diff)+base*v*0.10+vec3(1.0)*spec*0.06+base*rim*0.22;
+  col=mix(col, vec3(1.0), iso*0.30+tl*0.06);
+  if(uGhost==1){ float a=0.05+iso*0.22+tl*0.05; o=vec4(mix(base,vec3(1.0),0.5), a); }
+  else o=vec4(col,1.0);
+}`;
+const VS_FLOOR = `#version 300 es
+in vec3 aPos; uniform mat4 uVP; uniform vec3 uScale; out vec2 vP;
+void main(){ vP=aPos.xz; gl_Position=uVP*vec4(aPos.x*uScale.x,aPos.y*uScale.y,-aPos.z*uScale.z,1.0); }`;
+const FS_FLOOR = `#version 300 es
+precision highp float; in vec2 vP; out vec4 o; uniform float uNow; uniform vec3 uTone;
+float gridLine(float c){ float d=abs(fract(c)-0.5); float f=fwidth(c); return 1.0-smoothstep(f*0.5, f*1.5, d); }
+void main(){
+  float g=max(gridLine(vP.x*10.0+0.5), gridLine(vP.y*10.0+0.5));
+  vec2 e=min(vP, 1.0-vP); float border=1.0-smoothstep(0.0, fwidth(vP.x)*1.5+fwidth(vP.y)*1.5, min(e.x,e.y));
+  float past=step(vP.y, uNow);
+  vec3 col=vec3(0.058,0.072,0.094)+uTone*0.035*past+vec3(0.55,0.62,0.72)*(g*0.10+border*0.30);
+  o=vec4(col,1.0);
+}`;
+const VS_RIB = `#version 300 es
+in vec3 aPos; in vec3 aPrev; in vec3 aNext; in float aSide;
+uniform mat4 uVP; uniform vec3 uScale; uniform vec2 uHalf; uniform float uWidth; uniform float uBias; out float vSide;
+vec4 P(vec3 p){ return uVP*vec4(p.x*uScale.x,p.y*uScale.y,-p.z*uScale.z,1.0); }
+void main(){
+  vec4 c=P(aPos), a=P(aPrev), b=P(aNext);
+  vec2 d=b.xy/b.w*uHalf-a.xy/a.w*uHalf; float l=length(d); d=l>1e-5?d/l:vec2(1.0,0.0);
+  c.xy+=vec2(-d.y,d.x)*aSide*uWidth/uHalf*c.w; c.z-=uBias*c.w; vSide=aSide; gl_Position=c;
+}`;
+const FS_RIB = `#version 300 es
+precision highp float; in float vSide; out vec4 o; uniform vec3 uColor; uniform float uAlpha; uniform float uCore;
+void main(){ float a=1.0-smoothstep(uCore,1.0,abs(vSide)); o=vec4(uColor, uAlpha*a); }`;
+const VS_CUR = `#version 300 es
+in vec4 aPos; uniform mat4 uVP; uniform vec3 uScale; out float vA;
+void main(){ vA=aPos.w; gl_Position=uVP*vec4(aPos.x*uScale.x,aPos.y*uScale.y,-aPos.z*uScale.z,1.0); }`;
+const FS_CUR = `#version 300 es
+precision highp float; in float vA; out vec4 o; uniform vec3 uColor; uniform float uAlpha;
+void main(){ o=vec4(uColor, uAlpha*(0.25+0.75*vA)); }`;
+
+const M4 = {
+  persp(fovy, asp, n, f) { const s = 1 / Math.tan(fovy / 2); return [s / asp, 0, 0, 0, 0, s, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; },
+  look(e, c) {
+    let fx = c[0] - e[0], fy = c[1] - e[1], fz = c[2] - e[2]; let l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l;
+    let sx = -fz, sz = fx; l = Math.hypot(sx, sz); sx /= l; sz /= l;                 // f x up, up = +y
+    const ux = -sz * fy, uy = sz * fx - sx * fz, uz = sx * fy;
+    return [sx, ux, -fx, 0, 0, uy, -fy, 0, sz, uz, -fz, 0, -(sx * e[0] + sz * e[2]), -(ux * e[0] + uy * e[1] + uz * e[2]), fx * e[0] + fy * e[1] + fz * e[2], 1];
+  },
+  mul(a, b) { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+};
+const cam = { yaw: 0.40, pitch: 0.40 };
+
+class Stage {
+  constructor(host, symbol, tone) {
+    this.host = host; this.canvas = host.querySelector("canvas"); this.tone = tone; this.ok = false;
+    const gl = this.canvas.getContext("webgl2", { antialias: true, alpha: false });
+    if (!gl) { const d = document.createElement("div"); d.className = "nogl"; d.textContent = "This 3D view needs WebGL 2. The rod and the charts below still work."; host.appendChild(d); return; }
+    this.gl = gl; this.ok = true;
+    this.pSurf = this.program(VS_SURF, FS_SURF); this.pFloor = this.program(VS_FLOOR, FS_FLOOR);
+    this.pRib = this.program(VS_RIB, FS_RIB); this.pCur = this.program(VS_CUR, FS_CUR);
+    this.surf = { vao: gl.createVertexArray(), pos: gl.createBuffer(), nor: gl.createBuffer(), idx: gl.createBuffer(), n: 0 };
+    this.floor = { vao: gl.createVertexArray(), buf: gl.createBuffer() };
+    gl.bindVertexArray(this.floor.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.floor.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, FLOOR, 0, 1, FLOOR, 0, 0, FLOOR, 1, 1, FLOOR, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    this.rib = { vao: gl.createVertexArray(), buf: gl.createBuffer() };
+    gl.bindVertexArray(this.rib.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.rib.buf);
+    for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 40, i * 12); }
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 40, 36);
+    this.cur = { vao: gl.createVertexArray(), buf: gl.createBuffer() };
+    gl.bindVertexArray(this.cur.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.cur.buf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    this.labels = [["0", [0, FLOOR, -0.06]], ["1", [1, FLOOR, -0.06]], ["x", [0.5, FLOOR, -0.11], 1], ["1", [1.06, FLOOR, 1]], ["t", [1.1, FLOOR, 0.5], 1],
+      ["1", [-0.05, 1, 0]], [symbol, [-0.08, 0.5, 0], 1]].map(([text, p, ax]) => {
+      const el = document.createElement("span"); el.className = "lab" + (ax ? " ax" : ""); el.textContent = text; host.appendChild(el); return { el, p };
+    });
+  }
+  program(vs, fs) {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    ["aPos", "aNor"].forEach((n, i) => { if (vs.includes("in vec3 " + n) || vs.includes("in vec4 " + n)) gl.bindAttribLocation(p, i, n); });
+    if (vs.includes("aPrev")) { gl.bindAttribLocation(p, 0, "aPos"); gl.bindAttribLocation(p, 1, "aPrev"); gl.bindAttribLocation(p, 2, "aNext"); gl.bindAttribLocation(p, 3, "aSide"); }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name.replace("[0]", ""); u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  setMesh(mesh) {
+    if (!this.ok) return; const gl = this.gl, s = this.surf;
+    gl.bindVertexArray(s.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.pos); gl.bufferData(gl.ARRAY_BUFFER, mesh.pos, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.nor); gl.bufferData(gl.ARRAY_BUFFER, mesh.nor, gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null); s.n = mesh.idx.length;
+  }
+  ribbon(pts, width, color, alpha, core, additive, bias) {       // pts: flat [x, v, t, ...]
+    const gl = this.gl, n = pts.length / 3; if (n < 2) return;
+    const data = new Float32Array(n * 2 * 10);
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(i - 1, 0) * 3, b = Math.min(i + 1, n - 1) * 3, c = i * 3;
+      for (let s = 0; s < 2; s++) {
+        const o = (i * 2 + s) * 10;
+        data[o] = pts[c]; data[o + 1] = pts[c + 1]; data[o + 2] = pts[c + 2];
+        data[o + 3] = pts[a]; data[o + 4] = pts[a + 1]; data[o + 5] = pts[a + 2];
+        data[o + 6] = pts[b]; data[o + 7] = pts[b + 1]; data[o + 8] = pts[b + 2]; data[o + 9] = s ? 1 : -1;
+      }
+    }
+    const P = this.pRib;
+    gl.useProgram(P.p); gl.bindVertexArray(this.rib.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.rib.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    gl.uniformMatrix4fv(P.u.uVP, false, this.vp); gl.uniform3f(P.u.uScale, 1, SY, SZ); gl.uniform2f(P.u.uHalf, this.w / 2, this.h / 2);
+    gl.uniform1f(P.u.uWidth, width * this.dpr); gl.uniform1f(P.u.uBias, bias); gl.uniform3fv(P.u.uColor, color); gl.uniform1f(P.u.uAlpha, alpha); gl.uniform1f(P.u.uCore, core);
+    gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, n * 2);
+  }
+  render(model, tNow, probe) {
+    if (!this.ok) return; const gl = this.gl, cv = this.canvas;
+    const dpr = this.dpr = Math.min(window.devicePixelRatio || 1, 2), cw = cv.clientWidth, ch = cv.clientHeight;
+    const w = this.w = Math.max(2, Math.round(cw * dpr)), h = this.h = Math.max(2, Math.round(ch * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const asp = w / h, dist = 2.85 * Math.max(1, 1.22 / asp), tgt = [0.47, 0.16, -0.47 * SZ];
+    const eye = [tgt[0] + dist * Math.sin(cam.yaw) * Math.cos(cam.pitch), tgt[1] + dist * Math.sin(cam.pitch), tgt[2] + dist * Math.cos(cam.yaw) * Math.cos(cam.pitch)];
+    const vp = this.vp = new Float32Array(M4.mul(M4.persp(0.5, asp, 0.1, 20), M4.look(eye, tgt)));
+    gl.viewport(0, 0, w, h); gl.clearColor(0.043, 0.055, 0.075, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
+
+    let P = this.pFloor; gl.useProgram(P.p); gl.bindVertexArray(this.floor.vao);
+    gl.uniformMatrix4fv(P.u.uVP, false, vp); gl.uniform3f(P.u.uScale, 1, SY, SZ); gl.uniform1f(P.u.uNow, tNow); gl.uniform3fv(P.u.uTone, this.tone);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    P = this.pSurf; gl.useProgram(P.p); gl.bindVertexArray(this.surf.vao);
+    gl.uniformMatrix4fv(P.u.uVP, false, vp); gl.uniform3f(P.u.uScale, 1, SY, SZ); gl.uniform1f(P.u.uNow, tNow);
+    gl.uniform3fv(P.u.uRamp, model.ramp.flat()); gl.uniform3fv(P.u.uEye, eye);
+    gl.uniform1i(P.u.uGhost, 0); gl.drawElements(gl.TRIANGLES, this.surf.n, gl.UNSIGNED_INT, 0);
+    gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1i(P.u.uGhost, 1); gl.drawElements(gl.TRIANGLES, this.surf.n, gl.UNSIGNED_INT, 0);
+
+    // the cutting plane at t = now: a curtain under the profile, and its frame
+    const sl = model.slice(tNow), cur = new Float32Array(sl.length * 8), line = new Float32Array(sl.length * 3);
+    sl.forEach(([x, v], i) => { cur.set([x, v, tNow, 1, x, FLOOR, tNow, 0], i * 8); line.set([x, v, tNow], i * 3); });
+    P = this.pCur; gl.useProgram(P.p); gl.bindVertexArray(this.cur.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.cur.buf); gl.bufferData(gl.ARRAY_BUFFER, cur, gl.DYNAMIC_DRAW);
+    gl.uniformMatrix4fv(P.u.uVP, false, vp); gl.uniform3f(P.u.uScale, 1, SY, SZ); gl.uniform3fv(P.u.uColor, this.tone); gl.uniform1f(P.u.uAlpha, 0.30);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, sl.length * 2);
+    const chalk = [0.93, 0.91, 0.86];
+    this.ribbon([0, FLOOR, tNow, 0, 1, tNow, 1, 1, tNow, 1, FLOOR, tNow], 0.8, chalk, 0.22, 0.2, false, 0.0);
+    this.ribbon([0, FLOOR, 0, 0, 1, 0], 0.8, chalk, 0.35, 0.2, false, 0.004);
+    // the probe: a pin, and what it has recorded so far
+    const hs = model.history(probe, tNow), hist = new Float32Array(hs.length * 3);
+    hs.forEach(([t, v], i) => hist.set([probe, v, t], i * 3));
+    this.ribbon(hist, 1.6, chalk, 0.55, 0.35, false, 0.004);
+    this.ribbon([probe, FLOOR, tNow, probe, 1, tNow], 0.8, chalk, 0.30, 0.2, false, 0.0);
+    // the profile itself: a soft glow in the model's colour, then a bright core
+    this.ribbon(line, 9, this.tone, 0.34, 0.0, true, 0.004);
+    this.ribbon(line, 2.1, [1, 0.99, 0.96], 1.0, 0.55, false, 0.006);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+
+    for (const { el, p } of this.labels) {
+      const X = p[0], Y = p[1] * SY, Z = -p[2] * SZ, cw4 = vp[3] * X + vp[7] * Y + vp[11] * Z + vp[15];
+      const nx = (vp[0] * X + vp[4] * Y + vp[8] * Z + vp[12]) / cw4, ny = (vp[1] * X + vp[5] * Y + vp[9] * Z + vp[13]) / cw4;
+      el.style.transform = `translate(-50%,-50%) translate(${((nx * 0.5 + 0.5) * cw).toFixed(1)}px,${((0.5 - ny * 0.5) * ch).toFixed(1)}px)`;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- 2D drawing
+const css = getComputedStyle(document.documentElement), C = n => css.getPropertyValue(n).trim();
+const COL = { chalk: C("--chalk"), chalk2: C("--chalk-2"), rule: C("--rule"), heat: C("--heat"), water: C("--water"), ink2: C("--ink-2") };
+const FONT_MONO = C("--font-mono"), FONT_DISPLAY = C("--font-display");
+
+function chart(cv, o) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const L = 34, R = 10, T = 8, B = 34, X = v => L + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * (w - L - R), Y = v => h - B - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * (h - T - B);
+  g.lineWidth = 1; g.strokeStyle = COL.rule; g.fillStyle = COL.chalk2; g.font = `400 10.5px ${FONT_MONO}`;
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for (const v of o.yt) { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(String(v), L - 7, y); }
+  g.textAlign = "center"; g.textBaseline = "top";
+  for (const v of o.xt) { const x = Math.round(X(v)) + 0.5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, h - B); g.stroke(); g.fillText(String(v), x, h - B + 6); }
+  g.font = `italic 400 14px ${FONT_DISPLAY}`; g.fillStyle = COL.chalk; g.textBaseline = "alphabetic";
+  const [xlBase, xlSup] = o.xl.split("^"); g.textAlign = "right";
+  if (xlSup) { g.font = `italic 400 10px ${FONT_DISPLAY}`; g.fillText(xlSup, w - R, h - 9); const sw = g.measureText(xlSup).width; g.font = `italic 400 14px ${FONT_DISPLAY}`; g.fillText(xlBase, w - R - sw - 1, h - 4); }
+  else g.fillText(o.xl, w - R, h - 4);
+  g.save(); g.beginPath(); g.rect(L, T - 4, w - L - R, h - T - B + 4); g.clip(); o.draw(g, X, Y); g.restore();
+}
+function stroke(g, pts, X, Y, color, width, dash) {
+  g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)));
+  g.strokeStyle = color; g.lineWidth = width; g.lineJoin = "round"; g.lineCap = "round"; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]);
+}
+function vline(g, x, X, Y, yr, color, dash) { stroke(g, [[x, yr[0]], [x, yr[1]]], X, Y, color, 1.2, dash); }
+function dot(g, x, y, color) { g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = 2; g.strokeStyle = COL.ink2; g.stroke(); }
+
+// ---------------------------------------------------------------- state and wiring
+const $ = id => document.getElementById(id);
+const el = { time: $("time"), play: $("play"), alpha: $("alpha"), vel: $("vel"), mu: $("mu"), eps: $("eps"), pexp: $("pexp"), ph: $("probe-heat"), pw: $("probe-water") };
+const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) && isFinite(+q.get(k)) ? +q.get(k) : d;
+const saved = (window.claude && window.claude.hot && window.claude.hot.data) || {};
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const S = {
+  t: num("t", saved.t ?? 0.3), alpha: num("alpha", saved.alpha ?? 0.02), mu: num("mu", saved.mu ?? 1), eps: num("eps", saved.eps ?? 0.02),
+  probe: num("x", saved.probe ?? 0.5), p: num("p", saved.p ?? 1), playing: q.has("play") ? q.get("play") !== "0" : !reduced, hold: 0, touched: q.has("yaw"),
+};
+S.v = num("v", saved.v ?? +welge(S.mu).v.toFixed(2));       // by default the heat is carried at the water front's speed
+if (q.has("yaw")) cam.yaw = +q.get("yaw"); if (q.has("pitch")) cam.pitch = +q.get("pitch");
+if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ t: S.t, alpha: S.alpha, v: S.v, mu: S.mu, eps: S.eps, probe: S.probe, p: S.p }));
+
+const stages = { heat: new Stage($("stage-heat"), "θ", [1.0, 0.49, 0.20]), water: new Stage($("stage-water"), "S", [0.25, 0.64, 1.0]) };
+let heat, water, dirty = true;
+const TIMES = [0.1, 0.2, 0.4], SHADES = { heat: ["#b8481a", "#ff7d33", "#ffc08f"], water: ["#1c62b8", "#3fa2ff", "#a9d8ff"] };
+
+function fill(input) { input.style.setProperty("--p", (100 * (input.value - input.min) / (input.max - input.min)).toFixed(2) + "%"); }
+function setHeat() { heat = makeHeat(S.alpha, S.v); stages.heat.setMesh(heat.mesh()); dirty = true; if (water) { drawFlux(); syncModes(); } }
+function syncModes() {
+  const alike = S.v > 0 && S.eps > 0 && Math.abs(S.v - water.W.v) < 0.011 && Math.abs(S.eps - S.alpha) < 1e-9, apart = S.v === 0 && S.eps === 0;
+  $("m-alike").classList.toggle("on", alike); $("m-apart").classList.toggle("on", apart);
+  $("m-alike").setAttribute("aria-pressed", alike); $("m-apart").setAttribute("aria-pressed", apart);
+  $("mode-note").textContent = alike ? "heat is carried at the water front's speed, and both spread equally"
+    : apart ? "nothing carries the heat, nothing spreads the water" : "";
+}
+function applyMode(alike) {
+  if (alike) { const d = Math.min(S.alpha, 0.1); S.alpha = d; S.eps = d; S.v = +welge(S.mu).v.toFixed(2); } else { S.v = 0; S.eps = 0; }
+  for (const [input, key, out, digits] of [[el.alpha, "alpha", "alpha-out", 3], [el.vel, "v", "vel-out", 2], [el.eps, "eps", "eps-out", 3]]) { input.value = S[key]; fill(input); $(out).textContent = S[key].toFixed(digits); }
+  setWater(); setHeat(); drawCollapse();
+}
+function setWater() {
+  water = makeWater(S.mu, S.eps); stages.water.setMesh(water.mesh()); dirty = true;
+  $("f-s").textContent = (SWC + DS * water.W.s).toFixed(3); $("f-v").textContent = water.W.v.toFixed(2); $("f-bt").textContent = (1 / water.W.v).toFixed(3);
+  drawFlux(); syncModes();
+}
+
+function drawRod(cv, model) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr); if (!w) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext("2d");
+  for (let i = 0; i < w; i++) { g.fillStyle = rampCss(model.ramp, model.value((i + 0.5) / w, S.t)); g.fillRect(i, 0, 1, h); }
+  const shade = g.createLinearGradient(0, 0, 0, h); shade.addColorStop(0, "rgba(255,255,255,0.16)"); shade.addColorStop(0.45, "rgba(255,255,255,0)"); shade.addColorStop(1, "rgba(0,0,0,0.38)");
+  g.fillStyle = shade; g.fillRect(0, 0, w, h);
+}
+function drawProfile() {
+  chart($("c-profile"), { xr: [0, 1], yr: [0, 1.08], xt: [0, 0.2, 0.4, 0.6, 0.8, 1], yt: [0, 0.5, 1], xl: "x", draw(g, X, Y) {
+    const fh = heat.front(S.t), fwt = water.front(S.t);
+    vline(g, S.probe, X, Y, [0, 1], COL.chalk2);
+    if (fh <= 1) vline(g, fh, X, Y, [0, 1], COL.heat, [1.5, 4]);
+    if (fwt <= 1) vline(g, fwt, X, Y, [0, 1], COL.water, [1.5, 4]);
+    stroke(g, heat.slice(S.t), X, Y, COL.heat, 2.2); stroke(g, water.slice(S.t), X, Y, COL.water, 2.2);
+  } });
+}
+function drawHistory() {
+  chart($("c-history"), { xr: [0, 1], yr: [0, 1.08], xt: [0, 0.2, 0.4, 0.6, 0.8, 1], yt: [0, 0.5, 1], xl: "t", draw(g, X, Y) {
+    stroke(g, heat.history(S.probe, 1), X, Y, COL.heat, 1.2, [2, 4]); stroke(g, water.history(S.probe, 1), X, Y, COL.water, 1.2, [2, 4]);
+    vline(g, S.t, X, Y, [0, 1], COL.chalk);
+    const hh = heat.history(S.probe, S.t), hw = water.history(S.probe, S.t);
+    stroke(g, hh, X, Y, COL.heat, 2.2); stroke(g, hw, X, Y, COL.water, 2.2);
+    dot(g, X(S.t), Y(hh[hh.length - 1][1]), COL.heat); dot(g, X(S.t), Y(hw[hw.length - 1][1]), COL.water);
+  } });
+}
+function drawFlux() {
+  chart($("c-flux"), { xr: [0, 1], yr: [0, 1.04], xt: [0, 0.2, 0.4, 0.6, 0.8, 1], yt: [0, 0.5, 1], xl: "Sw", draw(g, X, Y) {
+    g.fillStyle = "rgba(152,162,173,0.07)"; g.fillRect(X(0), Y(1.04), X(SWC) - X(0), Y(0) - Y(1.04)); g.fillRect(X(1 - SOR), Y(1.04), X(1) - X(1 - SOR), Y(0) - Y(1.04));
+    const sw = s => SWC + DS * s, W = water.W;
+    if (S.v > 0) { const e = Math.min(1 - SOR, SWC + 1 / S.v); stroke(g, [[SWC, 0], [e, S.v * (e - SWC)]], X, Y, COL.heat, 2.2); }   // heat: flux = v * value
+    stroke(g, lin(200, 0, 1).map(s => [sw(s), fw(s, S.mu)]), X, Y, COL.water, 2.2);
+    stroke(g, [[SWC, 0], [sw(W.s), fw(W.s, S.mu)]], X, Y, COL.chalk, 1.3, [5, 4]);
+    dot(g, X(sw(W.s)), Y(fw(W.s, S.mu)), COL.water);
+    g.font = `400 10.5px ${FONT_MONO}`; g.fillStyle = COL.chalk2; g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText("carrying flux", X(0) + 6, Y(1.04) + 16);
+  } });
+}
+function drawCollapse() {
+  const p = S.p, span = 1.6 * Math.pow(3.2 / 1.6, (p - 0.5) / 0.5);
+  for (const [id, model, shades, xr] of [["c-col-heat", heat, SHADES.heat, S.v > 0 ? span : 1.6 * Math.pow(10, (p - 0.5) * 0.9)], ["c-col-water", water, SHADES.water, span]]) {
+    const top = Math.max(0.5, Math.round(xr * 2) / 2);
+    chart($(id), { xr: [0, top], yr: [0, 1.08], xt: [0, top / 2, top], yt: [0, 0.5, 1], xl: "x / t^p", draw(g, X, Y) {
+      TIMES.forEach((t, i) => stroke(g, model.slice(t).map(([x, v]) => [x / Math.pow(t, p), v]), X, Y, shades[i], [5.5, 3.2, 1.4][i]));
+    } });
+  }
+  $("chip-heat").classList.toggle("on", Math.abs(p - 0.5) < 0.015 && S.v === 0); $("chip-water").classList.toggle("on", Math.abs(p - 1) < 0.015 && S.eps === 0);
+}
+function drawAll() {
+  drawRod($("rod-heat"), heat); drawRod($("rod-water"), water); drawProfile(); drawHistory();
+  stages.heat.render(heat, S.t, S.probe); stages.water.render(water, S.t, S.probe);
+  $("time-out").textContent = S.t.toFixed(3); el.time.value = S.t; fill(el.time);
+  const fh = heat.front(S.t), fwt = water.front(S.t);
+  $("front-heat").textContent = fh > 1 ? "past the outlet" : fh.toFixed(2); $("front-water").textContent = fwt > 1 ? "past the outlet" : fwt.toFixed(2);
+}
+
+function bind(input, key, out, digits, after) {
+  input.value = S[key]; fill(input); if (out) $(out).textContent = (+input.value).toFixed(digits);
+  input.addEventListener("input", () => { S[key] = +input.value; fill(input); if (out) $(out).textContent = S[key].toFixed(digits); after(); });
+}
+bind(el.alpha, "alpha", "alpha-out", 3, () => { setHeat(); drawCollapse(); });
+bind(el.vel, "v", "vel-out", 2, () => { setHeat(); drawCollapse(); });
+$("m-alike").addEventListener("click", () => applyMode(true)); $("m-apart").addEventListener("click", () => applyMode(false));
+bind(el.mu, "mu", "mu-out", 2, () => { setWater(); drawCollapse(); });
+bind(el.eps, "eps", "eps-out", 3, () => { setWater(); drawCollapse(); });
+bind(el.pexp, "p", "pexp-out", 2, drawCollapse);
+bind(el.time, "t", null, 3, () => { S.playing = false; el.play.textContent = "Play"; dirty = true; });
+for (const input of [el.ph, el.pw]) {
+  input.value = S.probe;
+  input.addEventListener("input", () => { S.probe = +input.value; el.ph.value = el.pw.value = S.probe; $("probe-note").textContent = "probe at x = " + S.probe.toFixed(2); dirty = true; });
+}
+$("probe-note").textContent = "probe at x = " + S.probe.toFixed(2);
+el.play.textContent = S.playing ? "Pause" : "Play";
+el.play.addEventListener("click", () => { S.playing = !S.playing; if (S.playing && S.t >= 1) S.t = 0; el.play.textContent = S.playing ? "Pause" : "Play"; dirty = true; });
+window.addEventListener("keydown", e => { if (e.code === "Space" && !/^(INPUT|BUTTON|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); el.play.click(); } });
+
+for (const st of Object.values(stages)) {                     // drag either figure to turn both
+  let last = null; const host = st.host;
+  host.addEventListener("pointerdown", e => { last = [e.clientX, e.clientY]; host.setPointerCapture(e.pointerId); S.touched = true; });
+  host.addEventListener("pointermove", e => { if (!last) return; cam.yaw = Math.max(-0.25, Math.min(1.35, cam.yaw - (e.clientX - last[0]) * 0.006)); cam.pitch = Math.max(0.12, Math.min(1.2, cam.pitch + (e.clientY - last[1]) * 0.005)); last = [e.clientX, e.clientY]; dirty = true; });
+  const end = () => { last = null; }; host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
+}
+new ResizeObserver(() => { dirty = true; drawFlux(); drawCollapse(); }).observe(document.body);
+
+setWater(); setHeat(); drawCollapse();
+const yaw0 = cam.yaw; let prev = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+  if (S.playing) {
+    if (S.t >= 1) { S.hold += dt; if (S.hold > 1.4) { S.hold = 0; S.t = 0; } }
+    else S.t = Math.min(1, S.t + dt / 10);
+    dirty = true;
+  }
+  if (!S.touched && !reduced && S.playing) { cam.yaw = yaw0 + 0.07 * Math.sin(now / 4200); dirty = true; }
+  if (dirty) { dirty = false; drawAll(); }
+  requestAnimationFrame(frame);
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; drawFlux(); drawCollapse(); });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
